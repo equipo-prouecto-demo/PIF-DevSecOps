@@ -28,28 +28,44 @@ jobs:
       - name: Scan Dockerfiles
         shell: bash
         run: |
+          set -uo pipefail
           mkdir -p reports/hadolint
 
-          find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' \) \
-            -not -path './.git/*' \
-            -not -path './reports/*' \
-            -print0 |
+          count=0
+          errors=0
+
           while IFS= read -r -d '' file; do
+            count=$((count + 1))
+
             report="${file#./}"
             report="${report//\//__}"
 
+            echo "================================"
             echo "Analizando: $file"
 
-            docker run --rm \
+            if docker run --rm \
               -v "$PWD:/work" \
               -w /work \
               hadolint/hadolint:v2.15.1 \
               hadolint --format json --no-fail \
-              "/work/${file#./}" > "reports/hadolint/${report}.json"
-          done
+              "/work/${file#./}" > "reports/hadolint/${report}.json"; then
+              echo "Resultado: OK"
+            else
+              result=$?
+              errors=$((errors + 1))
+              echo "::warning::Hadolint falló al procesar $file (código $result)"
+            fi
+          done < <(
+            find . -type f \( -name 'Dockerfile' -o -name 'Dockerfile.*' \) \
+              -not -path './.git/*' \
+              -not -path './reports/*' \
+              -print0
+          )
 
-          echo "Dockerfiles analizados:"
-          find reports/hadolint -type f -name '*.json' | wc -l
+          echo "================================"
+          echo "Dockerfiles analizados: $count"
+          echo "Errores de ejecución: $errors"
+          echo "Reportes generados: $(find reports/hadolint -type f -name '*.json' | wc -l)"
 
       - name: Upload Hadolint reports
         if: always()
