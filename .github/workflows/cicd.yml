@@ -12,6 +12,7 @@ on:
       - main          # pipeline completo
       - develop       # solo CI (sin deploy)
       - 'feature/**'  # solo lint + test
+      - 'integracion/**'
   pull_request:
     branches:
       - main
